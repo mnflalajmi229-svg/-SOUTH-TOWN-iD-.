@@ -1455,6 +1455,53 @@ client.on(Events.MessageCreate, async message => {
     const hasAdminCommandRole =
       message.member?.roles.cache.has(ADMIN_COMMAND_ROLE_ID);
 
+    // أوامر تصفير قوائم العقارات والمتاجر والسيارات
+    const resetCommands = {
+      '-تصفير-العقارات': 'properties',
+      '-تصفير-ايكيا': 'ikea',
+      '-تصفير-السيارات': 'cars'
+    };
+    const resetType = resetCommands[message.content.trim()];
+    if (resetType) {
+      if (!hasRole(message.member, ADMIN_POINTS_ROLE_ID)) {
+        await message.reply('ما عندك صلاحية استخدام هذا الأمر.');
+        return;
+      }
+
+      if (resetType === 'properties') {
+        // حذف العقارات المعروضة للبيع فقط، مع الحفاظ على العقارات المملوكة ومحتوياتها.
+        const before = realEstateData.properties.length;
+        realEstateData.properties = realEstateData.properties.filter(property => Boolean(property.ownerId));
+        const removed = before - realEstateData.properties.length;
+        await saveRealEstateData();
+        let panelUpdated = false;
+        try {
+          await refreshRealEstatePanel();
+          panelUpdated = true;
+        } catch (error) {
+          console.warn('تعذر تحديث لوحة العقارات بعد التصفير:', error.message);
+        }
+        await message.reply(`تم تصفير قائمة العقارات وحذف جميع العقارات المعروضة للبيع. عدد العقارات المحذوفة: **${removed}**. ${panelUpdated ? 'تم تحديث القائمة.' : 'أرسل -لوحة-العقار لتحديث اللوحة.'}`);
+        return;
+      }
+
+      if (resetType === 'ikea') {
+        const removed = ikeaProducts.length;
+        ikeaProducts = [];
+        await saveIkeaProducts();
+        await message.reply(`تم تصفير قائمة IKEA وحذف جميع المنتجات. عدد المنتجات المحذوفة: **${removed}**.`);
+        return;
+      }
+
+      if (resetType === 'cars') {
+        const removed = carsProducts.length;
+        carsProducts = [];
+        await saveCarsData();
+        await message.reply(`تم تصفير معرض السيارات وحذف جميع المركبات. عدد المركبات المحذوفة: **${removed}**.`);
+        return;
+      }
+    }
+
     // لوحة نقاط الإدارة
     if (message.content.trim() === '-لوحة-نقاط-اداريه') {
       const embed = makePanelEmbed(
