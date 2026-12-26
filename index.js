@@ -156,6 +156,7 @@ const IKEA_DATA_FILE = path.join(DATA_DIR, 'south-ikea-products.json');
 const BANK_DATA_FILE = path.join(DATA_DIR, 'south-bank-data.json');
 const BAG_DATA_FILE = path.join(DATA_DIR, 'south-bag-data.json');
 const REAL_ESTATE_DATA_FILE = path.join(DATA_DIR, 'south-real-estate-data.json');
+const CARS_DATA_FILE = path.join(DATA_DIR, 'south-cars-data.json');
 const REAL_ESTATE_CHANNEL_ID = '1585724057771581521';
 
 // =====================================
@@ -235,6 +236,7 @@ let ikeaProducts = [];
 let bankData = { users: {}, transactions: [] };
 let bagData = { users: {} };
 let realEstateData = { properties: [] };
+let carsProducts = [];
 const activeWorkSessions = new Map();
 
 
@@ -324,7 +326,13 @@ async function loadRealEstateData() {
   try {
     const data = JSON.parse(await fs.readFile(REAL_ESTATE_DATA_FILE, 'utf8'));
     realEstateData = {
-      properties: Array.isArray(data.properties) ? data.properties : []
+      properties: Array.isArray(data.properties) ? data.properties.map(property => ({
+        ...property,
+        garageCapacity: Number.isSafeInteger(Number(property.garageCapacity)) ? Number(property.garageCapacity) : 0,
+        storageCapacity: Number.isSafeInteger(Number(property.storageCapacity)) ? Number(property.storageCapacity) : 0,
+        garage: Array.isArray(property.garage) ? property.garage : [],
+        storage: Array.isArray(property.storage) ? property.storage : []
+      })) : []
     };
   } catch {
     realEstateData = { properties: [] };
@@ -335,6 +343,37 @@ async function loadRealEstateData() {
 async function saveRealEstateData() {
   await fs.mkdir(DATA_DIR, { recursive: true });
   await fs.writeFile(REAL_ESTATE_DATA_FILE, JSON.stringify(realEstateData, null, 2), 'utf8');
+}
+
+async function loadCarsData() {
+  try {
+    const data = JSON.parse(await fs.readFile(CARS_DATA_FILE, 'utf8'));
+    carsProducts = Array.isArray(data.cars) ? data.cars : [];
+  } catch {
+    carsProducts = [];
+    await saveCarsData();
+  }
+}
+
+async function saveCarsData() {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(CARS_DATA_FILE, JSON.stringify({ cars: carsProducts }, null, 2), 'utf8');
+}
+
+function ownedProperties(userId) {
+  return realEstateData.properties.filter(property => property.ownerId === userId);
+}
+
+function propertyPicker(customId, userId, placeholder) {
+  const properties = ownedProperties(userId).slice(0, 25);
+  if (!properties.length) return null;
+  return new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
+    .setCustomId(customId).setPlaceholder(placeholder)
+    .addOptions(properties.map(property => ({
+      label: String(property.name || 'عقار').slice(0, 100),
+      description: `كراج ${Array.isArray(property.garage) ? property.garage.length : 0}/${property.garageCapacity || 0} • خزنة ${Array.isArray(property.storage) ? property.storage.reduce((n,item)=>n+(Number(item.size)||0)*(Number(item.quantity)||1),0) : 0}/${property.storageCapacity || 0}`.slice(0, 100),
+      value: property.id
+    }))));
 }
 
 function parseRealEstatePrice(value) {
@@ -1330,6 +1369,7 @@ client.once(Events.ClientReady, async () => {
   await loadBankData();
   await loadBagData();
   await loadRealEstateData();
+  await loadCarsData();
 
   try {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
@@ -1343,7 +1383,8 @@ client.once(Events.ClientReady, async () => {
             { type: 3, name: 'product_name', description: 'اسم المنتج', required: true },
             { type: 3, name: 'product_description', description: 'وصف المنتج', required: true },
             { type: 3, name: 'image_url', description: 'رابط صورة المنتج', required: true },
-            { type: 3, name: 'product_price', description: 'سعر المنتج', required: true }
+            { type: 3, name: 'product_price', description: 'سعر المنتج', required: true },
+            { type: 4, name: 'item_size', description: 'حجم الغرض داخل خزنة العقار', required: true, min_value: 1, max_value: 1000000 }
           ]
         },
         {
@@ -1361,12 +1402,28 @@ client.once(Events.ClientReady, async () => {
             },
             { type: 3, name: 'property_description', description: 'وصف العقار', required: true },
             { type: 3, name: 'property_price', description: 'سعر العقار بالأرقام', required: true },
-            { type: 3, name: 'image_url', description: 'رابط صورة العقار HTTPS', required: true }
+            { type: 3, name: 'image_url', description: 'رابط صورة العقار HTTPS', required: true },
+            { type: 4, name: 'garage_capacity', description: 'عدد المركبات التي يستوعبها الكراج', required: true, min_value: 0, max_value: 1000 },
+            { type: 4, name: 'storage_capacity', description: 'سعة خزنة العقار', required: true, min_value: 0, max_value: 1000000 }
+          ]
+        },
+        {
+          name: 'اظافة-سياره',
+          description: 'إضافة مركبة إلى معرض SOUTH TOWN',
+          type: 1,
+          options: [
+            { type: 3, name: 'car_name', description: 'اسم السيارة', required: true },
+            { type: 3, name: 'car_type', description: 'نوع المركبة', required: true, choices: [
+              { name: 'جيب', value: 'جيب' }, { name: 'صالون', value: 'صالون' }, { name: 'دباب', value: 'دباب' }
+            ] },
+            { type: 3, name: 'car_description', description: 'وصف السيارة', required: true },
+            { type: 11, name: 'car_image', description: 'صورة السيارة', required: true },
+            { type: 4, name: 'car_price', description: 'سعر السيارة', required: true, min_value: 1, max_value: 2147483647 }
           ]
         }
       ]
     });
-    console.log('تم تسجيل أمر /ايكيا بنجاح.');
+    console.log('تم تسجيل أوامر IKEA والعقارات والسيارات بنجاح.');
   } catch (error) {
     console.error('تعذر تسجيل أمر /ايكيا:', error);
   }
@@ -1648,6 +1705,20 @@ client.on(Events.MessageCreate, async message => {
         embeds: [embed],
         components: [menu]
       });
+      return;
+    }
+
+    // لوحة معرض السيارات
+    if (message.content.trim() === '-لوحة-سيارات') {
+      const embed = makePanelEmbed(
+        '__**معرض SOUTH TOWN الرسمي**__\n' +
+        '__**SOUTH TOWN Car Dealership**__\n\n' +
+        'نوفر لك تجربة شراء سهلة ومنظمة لجميع المركبات.'
+      );
+      const menu = new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
+        .setCustomId('south_cars_browse').setPlaceholder('تصفح المركبات المتاحة')
+        .addOptions({ label: 'معرض السيارات', description: 'عرض المركبات المتوفرة للبيع', value: 'browse', emoji: '🚘' }));
+      await sendPanel(message.channel, { embeds: [embed], components: [menu] });
       return;
     }
 
@@ -2282,6 +2353,8 @@ client.on(Events.InteractionCreate, async interaction => {
       const description = interaction.options.getString('property_description', true).trim();
       const priceText = interaction.options.getString('property_price', true).trim();
       const imageUrl = interaction.options.getString('image_url', true).trim();
+      const garageCapacity = interaction.options.getInteger('garage_capacity', true);
+      const storageCapacity = interaction.options.getInteger('storage_capacity', true);
       const price = parseRealEstatePrice(priceText);
 
       let parsedUrl;
@@ -2293,7 +2366,7 @@ client.on(Events.InteractionCreate, async interaction => {
         await safeReply(interaction, 'رابط صورة العقار يجب أن يبدأ بـ https://');
         return;
       }
-      if (!name || !description || !['apartment', 'house'].includes(type) || !Number.isSafeInteger(price)) {
+      if (!name || !description || !['apartment', 'house'].includes(type) || !Number.isSafeInteger(price) || !Number.isInteger(garageCapacity) || garageCapacity < 0 || !Number.isInteger(storageCapacity) || storageCapacity < 0) {
         await safeReply(interaction, 'تأكد من إدخال اسم ووصف صحيحين، وسعر صحيح بالأرقام فقط أكبر من صفر.');
         return;
       }
@@ -2308,7 +2381,11 @@ client.on(Events.InteractionCreate, async interaction => {
         ownerId: null,
         addedBy: interaction.user.id,
         addedAt: Date.now(),
-        purchasedAt: null
+        purchasedAt: null,
+        garageCapacity,
+        storageCapacity,
+        garage: [],
+        storage: []
       };
       realEstateData.properties.push(property);
       await saveRealEstateData();
@@ -2327,6 +2404,28 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
+    if (interaction.isChatInputCommand() && interaction.commandName === 'اظافة-سياره') {
+      const member = await getMember(interaction);
+      if (!hasRole(member, ADMIN_POINTS_ROLE_ID)) {
+        await safeReply(interaction, 'ما عندك صلاحية استخدام هذا الأمر.');
+        return;
+      }
+      const name = interaction.options.getString('car_name', true).trim();
+      const type = interaction.options.getString('car_type', true);
+      const description = interaction.options.getString('car_description', true).trim();
+      const attachment = interaction.options.getAttachment('car_image', true);
+      const price = interaction.options.getInteger('car_price', true);
+      if (!name || !description || !['جيب', 'صالون', 'دباب'].includes(type) || !attachment.contentType?.startsWith('image/') || !Number.isSafeInteger(price) || price <= 0) {
+        await safeReply(interaction, 'تأكد من صحة اسم المركبة ونوعها ووصفها وصورتها وسعرها.');
+        return;
+      }
+      const car = { id: crypto.randomUUID(), name: name.slice(0, 100), type, description: description.slice(0, 3500), imageUrl: attachment.url, price, addedBy: interaction.user.id, addedAt: Date.now() };
+      carsProducts.push(car);
+      await saveCarsData();
+      await safeReply(interaction, `تمت إضافة **${car.name}** إلى معرض السيارات بنجاح.\nالنوع: **${car.type}**\nالسعر: **${price.toLocaleString('en-US')}**`);
+      return;
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === 'ايكيا') {
       const member = await getMember(interaction);
       if (!hasRole(member, ADMIN_POINTS_ROLE_ID)) {
@@ -2338,6 +2437,7 @@ client.on(Events.InteractionCreate, async interaction => {
       const productDescription = interaction.options.getString('product_description', true).trim();
       const imageUrl = interaction.options.getString('image_url', true).trim();
       const productPrice = interaction.options.getString('product_price', true).trim();
+      const itemSize = interaction.options.getInteger('item_size', true);
 
       let parsedImageUrl;
       try {
@@ -2352,7 +2452,7 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      if (!productName || !productDescription || !productPrice) {
+      if (!productName || !productDescription || !productPrice || !Number.isInteger(itemSize) || itemSize < 1) {
         await safeReply(interaction, 'يرجى تعبئة اسم المنتج ووصفه وسعره.');
         return;
       }
@@ -2363,6 +2463,7 @@ client.on(Events.InteractionCreate, async interaction => {
         description: productDescription.slice(0, 4000),
         imageUrl,
         price: productPrice.slice(0, 100),
+        size: itemSize,
         addedBy: interaction.user.id,
         addedAt: Date.now()
       };
@@ -2370,7 +2471,7 @@ client.on(Events.InteractionCreate, async interaction => {
       ikeaProducts.push(product);
       await saveIkeaProducts();
 
-      await safeReply(interaction, `تمت إضافة المنتج **${product.name}** إلى قائمة متجر IKEA بنجاح.\nالسعر: **${product.price}**`);
+      await safeReply(interaction, `تمت إضافة المنتج **${product.name}** إلى قائمة متجر IKEA بنجاح.\nالسعر: **${product.price}**\nحجم الغرض: **${product.size}**`);
       return;
     }
     // فتح خدمات الهاتف
@@ -2886,6 +2987,60 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
+    if (interaction.isStringSelectMenu() && interaction.customId === 'south_cars_browse') {
+      if (!carsProducts.length) { await safeReply(interaction, 'لا توجد مركبات متاحة في المعرض حالياً.'); return; }
+      const menu = new StringSelectMenuBuilder().setCustomId('south_car_pick').setPlaceholder('اختر المركبة التي تريد مشاهدتها')
+        .addOptions(carsProducts.slice(0, 25).map(car => ({ label: String(car.name).slice(0, 100), description: `${car.type} • ${Number(car.price).toLocaleString('en-US')}`.slice(0, 100), value: car.id })));
+      await interaction.reply({ content: 'اختر المركبة من القائمة:', components: [new ActionRowBuilder().addComponents(menu)], ephemeral: true });
+      return;
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'south_car_pick') {
+      const car = carsProducts.find(item => item.id === interaction.values[0]);
+      if (!car) { await safeReply(interaction, 'هذه المركبة لم تعد متاحة.'); return; }
+      const embed = new EmbedBuilder().setColor('#D60000').setTitle(car.name)
+        .setDescription(`${car.description}\n\n**النوع:** ${car.type}\n**السعر:** ${Number(car.price).toLocaleString('en-US')}`)
+        .setImage(car.imageUrl).setFooter({ text: 'SOUTH TOWN | Car Dealership' });
+      const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`south_car_buy_${car.id}`).setLabel('شراء المركبة').setEmoji('🚘').setStyle(ButtonStyle.Success));
+      await interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith('south_car_buy_')) {
+      const carId = interaction.customId.slice('south_car_buy_'.length);
+      const car = carsProducts.find(item => item.id === carId);
+      if (!car) { await safeReply(interaction, 'هذه المركبة لم تعد متاحة.'); return; }
+      const account = bankData.users[interaction.user.id];
+      if (!account) { await safeReply(interaction, 'أنشئ حساباً في SOUTH Bank أولاً حتى تتمكن من شراء المركبة.'); return; }
+      const properties = ownedProperties(interaction.user.id);
+      if (!properties.length) { await safeReply(interaction, 'لازم تمتلك عقاراً أولاً حتى تشتري مركبة وتضعها في كراجه.'); return; }
+      const price = Number(car.price);
+      if (!Number.isSafeInteger(price) || price <= 0) { await safeReply(interaction, 'سعر المركبة غير صالح. أبلغ الإدارة.'); return; }
+      if ((Number(account.balance) || 0) < price) { await safeReply(interaction, `رصيدك غير كافٍ.\nالسعر: **${price.toLocaleString('en-US')}**\nرصيدك: **${(Number(account.balance)||0).toLocaleString('en-US')}**`); return; }
+      const picker = propertyPicker(`south_car_property_${car.id}`, interaction.user.id, 'اختر العقار الذي تريد إيداع المركبة في كراجه');
+      await interaction.reply({ content: `اختر العقار لإيداع **${car.name}** في كراجه. سيتم فحص سعة الكراج قبل إتمام الشراء.`, components: [picker], ephemeral: true });
+      return;
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId.startsWith('south_car_property_')) {
+      const carId = interaction.customId.slice('south_car_property_'.length);
+      const car = carsProducts.find(item => item.id === carId);
+      const property = realEstateData.properties.find(item => item.id === interaction.values[0] && item.ownerId === interaction.user.id);
+      const account = bankData.users[interaction.user.id];
+      if (!car || !property || !account) { await safeReply(interaction, 'تعذر إكمال الشراء. تحقق من المركبة والعقار والحساب البنكي.'); return; }
+      property.garage = Array.isArray(property.garage) ? property.garage : [];
+      const capacity = Number(property.garageCapacity) || 0;
+      if (property.garage.length >= capacity) { await safeReply(interaction, `كراج العقار **${property.name}** ممتلئ.\nالسعة: **${capacity}** مركبة.`); return; }
+      const price = Number(car.price), balance = Number(account.balance) || 0;
+      if (!Number.isSafeInteger(price) || price <= 0 || balance < price) { await safeReply(interaction, 'رصيدك غير كافٍ أو سعر المركبة غير صالح.'); return; }
+      account.balance = balance - price;
+      property.garage.push({ carId: car.id, name: car.name, type: car.type, imageUrl: car.imageUrl, purchasedAt: Date.now(), price });
+      bankData.transactions.push({ userId: interaction.user.id, type: 'car_purchase', amount: price, description: `شراء مركبة ${car.name} وإيداعها في ${property.name}`, propertyId: property.id, carId: car.id, createdAt: Date.now() });
+      await saveBankData(); await saveRealEstateData();
+      await interaction.update({ content: `تم شراء **${car.name}** بنجاح وإيداعها في كراج عقار **${property.name}**.\nالمبلغ المدفوع: **${price.toLocaleString('en-US')}**\nالمتبقي في حسابك: **${account.balance.toLocaleString('en-US')}**`, components: [], embeds: [] });
+      return;
+    }
+
     // متجر IKEA: اختيار منتج وعرض تفاصيله
     if (interaction.isStringSelectMenu() && interaction.customId === 'ikea_product_pick') {
       const product = ikeaProducts.find(item => item.id === interaction.values[0]);
@@ -2912,56 +3067,48 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    // متجر IKEA: شراء المنتج وإضافته إلى حقيبة العضو
+    // متجر IKEA: بدء شراء منتج وتحديد العقار الذي ستوضع فيه المشتريات
     if (interaction.isButton() && interaction.customId.startsWith('ikea_buy_')) {
       const productId = interaction.customId.slice('ikea_buy_'.length);
       const product = ikeaProducts.find(item => item.id === productId);
-      if (!product) {
-        await safeReply(interaction, 'هذا المنتج لم يعد موجوداً في متجر IKEA.');
-        return;
-      }
-
+      if (!product) { await safeReply(interaction, 'هذا المنتج لم يعد موجوداً في متجر IKEA.'); return; }
       const account = bankData.users[interaction.user.id];
-      if (!account) {
-        await safeReply(interaction, 'لا يوجد لديك حساب في SOUTH Bank. أنشئ حساباً بنكياً أولاً حتى تتمكن من الشراء.');
-        return;
-      }
-
+      if (!account) { await safeReply(interaction, 'أنشئ حساباً في SOUTH Bank أولاً حتى تتمكن من الشراء.'); return; }
+      const properties = ownedProperties(interaction.user.id);
+      if (!properties.length) { await safeReply(interaction, 'لازم تمتلك عقاراً أولاً حتى تضع مشتريات IKEA في خزنته.'); return; }
       const priceText = String(product.price || '').replace(/,/g, '').trim();
-      const priceMatch = priceText.match(/^(\d+(?:\.\d+)?)\s*/);
+      const priceMatch = priceText.match(/^(\\d+(?:\\.\\d+)?)/);
       const price = priceMatch ? Number(priceMatch[1]) : NaN;
-      if (!Number.isSafeInteger(price) || price <= 0) {
-        await safeReply(interaction, 'سعر هذا المنتج غير صالح للشراء. يرجى إبلاغ الإدارة لتعديل سعره إلى مبلغ صحيح بالأرقام.');
-        return;
-      }
+      if (!Number.isSafeInteger(price) || price <= 0) { await safeReply(interaction, 'سعر هذا المنتج غير صالح للشراء.'); return; }
+      if ((Number(account.balance) || 0) < price) { await safeReply(interaction, 'رصيدك غير كافٍ لشراء هذا المنتج.'); return; }
+      const picker = propertyPicker(`ikea_property_${product.id}`, interaction.user.id, 'اختر العقار الذي تريد وضع الغرض في خزنته');
+      await interaction.reply({ content: `اختر العقار الذي تريد وضع **${product.name}** في خزنته. سيتم فحص سعة الخزنة قبل إتمام الشراء.`, components: [picker], ephemeral: true });
+      return;
+    }
 
+    if (interaction.isStringSelectMenu() && interaction.customId.startsWith('ikea_property_')) {
+      const productId = interaction.customId.slice('ikea_property_'.length);
+      const product = ikeaProducts.find(item => item.id === productId);
+      const property = realEstateData.properties.find(item => item.id === interaction.values[0] && item.ownerId === interaction.user.id);
+      const account = bankData.users[interaction.user.id];
+      if (!product || !property || !account) { await safeReply(interaction, 'تعذر إكمال الشراء. تحقق من المنتج والعقار والحساب البنكي.'); return; }
+      property.storage = Array.isArray(property.storage) ? property.storage : [];
+      const used = property.storage.reduce((total, item) => total + (Number(item.size) || 0) * (Number(item.quantity) || 1), 0);
+      const itemSize = Number(product.size) || 1;
+      const capacity = Number(property.storageCapacity) || 0;
+      if (used + itemSize > capacity) { await safeReply(interaction, `خزنة العقار **${property.name}** لا تتسع لهذا الغرض.\nالمستخدم: **${used}**\nحجم الغرض: **${itemSize}**\nالسعة: **${capacity}**`); return; }
+      const priceText = String(product.price || '').replace(/,/g, '').trim();
+      const priceMatch = priceText.match(/^(\\d+(?:\\.\\d+)?)/);
+      const price = priceMatch ? Number(priceMatch[1]) : NaN;
       const balance = Number(account.balance) || 0;
-      if (balance < price) {
-        await safeReply(interaction, `رصيدك غير كافٍ لشراء هذا المنتج.\nالسعر: **${price.toLocaleString('en-US')}**\nرصيدك الحالي: **${balance.toLocaleString('en-US')}**`);
-        return;
-      }
-
+      if (!Number.isSafeInteger(price) || price <= 0 || balance < price) { await safeReply(interaction, 'رصيدك غير كافٍ أو سعر المنتج غير صالح.'); return; }
       account.balance = balance - price;
-      addBagItem(interaction.user.id, product, 1);
-      bankData.transactions.push({
-        userId: interaction.user.id,
-        type: 'ikea_purchase',
-        amount: price,
-        description: `شراء منتج IKEA: ${String(product.name || 'منتج')}`,
-        productId: product.id,
-        createdAt: Date.now()
-      });
-      await saveBankData();
-      await saveBagData();
-
-      const receipt = makePanelEmbed(
-        '__**تم شراء المنتج بنجاح!**__\n\n' +
-        `__**المنتج: ${String(product.name || 'منتج')}**__\n` +
-        `__**المبلغ المدفوع: ${price.toLocaleString('en-US')}**__\n` +
-        '__**تمت إضافة المنتج إلى حقيبتك.**__\n' +
-        `__**رصيدك المتبقي: ${account.balance.toLocaleString('en-US')}**__`
-      );
-      await interaction.reply({ embeds: [receipt], ephemeral: true });
+      const existing = property.storage.find(item => item.productId === product.id);
+      if (existing) existing.quantity = (Number(existing.quantity) || 0) + 1;
+      else property.storage.push({ productId: product.id, name: product.name, imageUrl: product.imageUrl, size: itemSize, quantity: 1, unitPrice: price, purchasedAt: Date.now() });
+      bankData.transactions.push({ userId: interaction.user.id, type: 'ikea_purchase', amount: price, description: `شراء ${product.name} وتخزينه في ${property.name}`, propertyId: property.id, productId: product.id, createdAt: Date.now() });
+      await saveBankData(); await saveRealEstateData();
+      await interaction.update({ content: `تم شراء **${product.name}** وإضافته إلى خزنة عقار **${property.name}** بنجاح.\nحجم الغرض: **${itemSize}**\nالمبلغ المدفوع: **${price.toLocaleString('en-US')}**\nالمتبقي في حسابك: **${account.balance.toLocaleString('en-US')}**`, components: [], embeds: [] });
       return;
     }
 
