@@ -371,7 +371,7 @@ function propertyPicker(customId, userId, placeholder) {
     .setCustomId(customId).setPlaceholder(placeholder)
     .addOptions(properties.map(property => ({
       label: String(property.name || 'عقار').slice(0, 100),
-      description: `كراج ${Array.isArray(property.garage) ? property.garage.length : 0}/${property.garageCapacity || 0} • خزنة ${Array.isArray(property.storage) ? property.storage.reduce((n,item)=>n+(Number(item.size)||0)*(Number(item.quantity)||1),0) : 0}/${property.storageCapacity || 0}`.slice(0, 100),
+      description: `كراج بسعة ${Number(property.garageCapacity) || 0} مركبة • خزنة بسعة ${Number(property.storageCapacity) || 0}`.slice(0, 100),
       value: property.id
     }))));
 }
@@ -3052,7 +3052,7 @@ client.on(Events.InteractionCreate, async interaction => {
       const embed = new EmbedBuilder()
         .setColor('#D60000')
         .setTitle(product.name)
-        .setDescription(`${product.description}\n\n**السعر: ${product.price}**`)
+        .setDescription(`${product.description}\n\n**السعر: ${product.price}**\n**حجم الغرض: ${Number(product.size) || 1}**`)
         .setImage(product.imageUrl)
         .setFooter({ text: '© SOUTH TOWN | IKEA' });
 
