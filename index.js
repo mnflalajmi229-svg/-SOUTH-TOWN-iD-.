@@ -1469,10 +1469,9 @@ client.on(Events.MessageCreate, async message => {
       }
 
       if (resetType === 'properties') {
-        // حذف العقارات المعروضة للبيع فقط، مع الحفاظ على العقارات المملوكة ومحتوياتها.
-        const before = realEstateData.properties.length;
-        realEstateData.properties = realEstateData.properties.filter(property => Boolean(property.ownerId));
-        const removed = before - realEstateData.properties.length;
+        // حذف جميع العقارات بما فيها المملوكة، مع محتويات الكراجات والخزائن التابعة لها.
+        const removed = realEstateData.properties.length;
+        realEstateData.properties = [];
         await saveRealEstateData();
         let panelUpdated = false;
         try {
@@ -1481,7 +1480,7 @@ client.on(Events.MessageCreate, async message => {
         } catch (error) {
           console.warn('تعذر تحديث لوحة العقارات بعد التصفير:', error.message);
         }
-        await message.reply(`تم تصفير قائمة العقارات وحذف جميع العقارات المعروضة للبيع. عدد العقارات المحذوفة: **${removed}**. ${panelUpdated ? 'تم تحديث القائمة.' : 'أرسل -لوحة-العقار لتحديث اللوحة.'}`);
+        await message.reply(`تم تصفير نظام العقارات وحذف جميع العقارات، بما فيها العقارات المملوكة للأعضاء. عدد العقارات المحذوفة: **${removed}**. ${panelUpdated ? 'تم تحديث القائمة.' : 'أرسل -لوحة-العقار لتحديث اللوحة.'}`);
         return;
       }
 
