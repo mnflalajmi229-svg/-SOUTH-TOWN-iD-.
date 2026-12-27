@@ -701,13 +701,19 @@ function bagMenu() {
           description: 'لاستخدام عنصر من حقيبتك.',
           value: 'use_item',
           emoji: '🧰'
-        },
-        {
-          label: 'تجميع الموارد',
-          description: 'اجمع الألمنيوم أو البلاستيك أو الخشب أو المطاط.',
-          value: 'collect_resources',
-          emoji: '⛏️'
         }
+      )
+  );
+}
+
+function manufacturingMenu() {
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId('manufacturing_menu')
+      .setPlaceholder('اختر الخدمة المطلوبة من نظام التصنيع')
+      .addOptions(
+        { label: 'تصنيع سلاح', value: 'weapon_craft', emoji: '🔧' },
+        { label: 'تجميع الموارد', description: 'اجمع الألمنيوم أو البلاستيك أو الخشب أو المطاط.', value: 'collect_resources', emoji: '⛏️' }
       )
   );
 }
@@ -2176,6 +2182,16 @@ client.on(Events.MessageCreate, async message => {
       return;
     }
 
+    // لوحة التصنيع والتجميع
+    if (['-لوحة-المصنع', '-لوحة-التصنيع'].includes(message.content.trim())) {
+      const embed = makePanelEmbed(
+        '__**نظام التصنيع والتجميع / Manufacturing System**__\n\n' +
+        '__**أهلاً بك في نظام التصنيع والتجميع لدى SOUTH TOWN. اختر الخدمة المطلوبة من القائمة بالأسفل.**__'
+      );
+      await sendPanel(message.channel, { embeds: [embed], components: [manufacturingMenu()] });
+      return;
+    }
+
     // لوحة التكتات
     if (message.content === '-لوحة-التكتات') {
       const embed = makePanelEmbed(
@@ -2966,6 +2982,21 @@ client.on(Events.InteractionCreate, async interaction => {
           files: [new AttachmentBuilder(image, { name: 'south-town-bag.png' })], ephemeral: true });
         return;
       }
+      if (!items.length) { await safeReply(interaction, 'حقيبتك فارغة، لا توجد أغراض لتنفيذ هذا الإجراء.'); return; }
+      if (selected === 'use_item') {
+        await interaction.reply({ content: '__**اختر العنصر الذي تريد استخدامه. سيتم خصم قطعة واحدة من الكمية.**__',
+          components: [bagItemPicker('bag_use_pick', 'اختر العنصر للاستخدام', items)], ephemeral: true });
+        return;
+      }
+      if (selected === 'give_item') {
+        await interaction.reply({ content: '__**اختر العضو الذي تريد إعطاءه غرضاً من حقيبتك.**__',
+          components: [new ActionRowBuilder().addComponents(new UserSelectMenuBuilder().setCustomId('bag_give_target').setPlaceholder('اختر العضو').setMinValues(1).setMaxValues(1))], ephemeral: true });
+        return;
+      }
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'manufacturing_menu') {
+      const selected = interaction.values[0];
       if (selected === 'collect_resources') {
         const resourceMenu = new StringSelectMenuBuilder()
           .setCustomId('south_resource_pick')
@@ -2977,21 +3008,14 @@ client.on(Events.InteractionCreate, async interaction => {
             { label: 'المطاط', value: 'rubber', emoji: '⚫' }
           );
         await interaction.reply({
-          content: '__**عزيزي العضو، أهلاً بك في نظام تجميع الموارد. يمكنك اختيار المورد الذي ترغب بتجميعه من القائمة بالأسفل.**__',
+          content: '__**عزيزي العضو، أهلاً بك في نظام تجميع الموارد. يمكنك اختيار المورد المحتاجه من القائمة بالأسفل.**__',
           components: [new ActionRowBuilder().addComponents(resourceMenu)],
           ephemeral: true
         });
         return;
       }
-      if (!items.length) { await safeReply(interaction, 'حقيبتك فارغة، لا توجد أغراض لتنفيذ هذا الإجراء.'); return; }
-      if (selected === 'use_item') {
-        await interaction.reply({ content: '__**اختر العنصر الذي تريد استخدامه. سيتم خصم قطعة واحدة من الكمية.**__',
-          components: [bagItemPicker('bag_use_pick', 'اختر العنصر للاستخدام', items)], ephemeral: true });
-        return;
-      }
-      if (selected === 'give_item') {
-        await interaction.reply({ content: '__**اختر العضو الذي تريد إعطاءه غرضاً من حقيبتك.**__',
-          components: [new ActionRowBuilder().addComponents(new UserSelectMenuBuilder().setCustomId('bag_give_target').setPlaceholder('اختر العضو').setMinValues(1).setMaxValues(1))], ephemeral: true });
+      if (selected === 'weapon_craft') {
+        await safeReply(interaction, 'نظام تصنيع الأسلحة لم يتم تفعيله بعد.');
         return;
       }
     }
