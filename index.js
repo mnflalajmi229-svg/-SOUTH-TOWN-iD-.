@@ -3024,7 +3024,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
       await interaction.editReply({
         embeds: [makePanelEmbed(
-          `__**اكتمل تجميع الموارد بنجاح!**__\\n\\n__**المورد:** ${resourceName}\\nالكمية المضافة إلى حقيبتك: **${quantity}**__
+          `__**اكتمل تجميع الموارد بنجاح!**__\n\n__**المورد:** ${resourceName}\nالكمية المضافة إلى حقيبتك: **${quantity}**__
         )]
       });
       return;
