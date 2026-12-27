@@ -157,6 +157,7 @@ const BANK_DATA_FILE = path.join(DATA_DIR, 'south-bank-data.json');
 const BAG_DATA_FILE = path.join(DATA_DIR, 'south-bag-data.json');
 const REAL_ESTATE_DATA_FILE = path.join(DATA_DIR, 'south-real-estate-data.json');
 const CARS_DATA_FILE = path.join(DATA_DIR, 'south-cars-data.json');
+const WEAPON_RECIPES_FILE = path.join(DATA_DIR, 'south-weapon-recipes.json');
 const REAL_ESTATE_CHANNEL_ID = '1585724057771581521';
 
 // =====================================
@@ -237,6 +238,7 @@ let bankData = { users: {}, transactions: [] };
 let bagData = { users: {} };
 let realEstateData = { properties: [] };
 let carsProducts = [];
+let weaponRecipes = [];
 const activeWorkSessions = new Map();
 
 
@@ -343,6 +345,21 @@ async function loadRealEstateData() {
 async function saveRealEstateData() {
   await fs.mkdir(DATA_DIR, { recursive: true });
   await fs.writeFile(REAL_ESTATE_DATA_FILE, JSON.stringify(realEstateData, null, 2), 'utf8');
+}
+
+async function loadWeaponRecipes() {
+  try {
+    const data = JSON.parse(await fs.readFile(WEAPON_RECIPES_FILE, 'utf8'));
+    weaponRecipes = Array.isArray(data.recipes) ? data.recipes : [];
+  } catch {
+    weaponRecipes = [];
+    await saveWeaponRecipes();
+  }
+}
+
+async function saveWeaponRecipes() {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(WEAPON_RECIPES_FILE, JSON.stringify({ recipes: weaponRecipes }, null, 2), 'utf8');
 }
 
 async function loadCarsData() {
@@ -715,6 +732,19 @@ function manufacturingMenu() {
         { label: 'تصنيع سلاح', value: 'weapon_craft', emoji: '🔧' },
         { label: 'تجميع الموارد', description: 'اجمع الألمنيوم أو البلاستيك أو الخشب أو المطاط.', value: 'collect_resources', emoji: '⛏️' }
       )
+  );
+}
+
+function weaponRecipePicker() {
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId('weapon_craft_pick')
+      .setPlaceholder('اختر السلاح الذي تريد تصنيعه')
+      .addOptions(weaponRecipes.slice(0, 25).map(recipe => ({
+        label: String(recipe.name).slice(0, 100),
+        description: `ألمنيوم ${recipe.materials.aluminum} | بلاستيك ${recipe.materials.plastic} | خشب ${recipe.materials.wood} | مطاط ${recipe.materials.rubber}`.slice(0, 100),
+        value: recipe.id
+      })))
   );
 }
 
@@ -1382,6 +1412,7 @@ client.once(Events.ClientReady, async () => {
   await loadBagData();
   await loadRealEstateData();
   await loadCarsData();
+  await loadWeaponRecipes();
 
   try {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
@@ -1420,6 +1451,18 @@ client.once(Events.ClientReady, async () => {
           ]
         },
         {
+          name: 'اظافة-سلاح',
+          description: 'إضافة وصفة تصنيع سلاح إلى نظام التصنيع',
+          type: 1,
+          options: [
+            { type: 3, name: 'weapon_name', description: 'اسم السلاح', required: true },
+            { type: 4, name: 'aluminum', description: 'كمية الألمنيوم المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
+            { type: 4, name: 'plastic', description: 'كمية البلاستيك المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
+            { type: 4, name: 'wood', description: 'كمية الخشب المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
+            { type: 4, name: 'rubber', description: 'كمية المطاط المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 }
+          ]
+        },
+        {
           name: 'اظافة-سياره',
           description: 'إضافة مركبة إلى معرض SOUTH TOWN',
           type: 1,
@@ -1435,7 +1478,7 @@ client.once(Events.ClientReady, async () => {
         }
       ]
     });
-    console.log('تم تسجيل أوامر IKEA والعقارات والسيارات بنجاح.');
+    console.log('تم تسجيل أوامر IKEA والعقارات والسيارات وتصنيع الأسلحة بنجاح.');
   } catch (error) {
     console.error('تعذر تسجيل أمر /ايكيا:', error);
   }
@@ -2409,6 +2452,36 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
+    if (interaction.isChatInputCommand() && interaction.commandName === 'اظافة-سلاح') {
+      const member = await getMember(interaction);
+      if (!hasRole(member, ADMIN_POINTS_ROLE_ID)) {
+        await safeReply(interaction, 'ما عندك صلاحية استخدام هذا الأمر.');
+        return;
+      }
+      const name = interaction.options.getString('weapon_name', true).trim();
+      const materials = {
+        aluminum: interaction.options.getInteger('aluminum', true),
+        plastic: interaction.options.getInteger('plastic', true),
+        wood: interaction.options.getInteger('wood', true),
+        rubber: interaction.options.getInteger('rubber', true)
+      };
+      if (!name || !Object.values(materials).some(amount => amount > 0)) {
+        await safeReply(interaction, 'اكتب اسم السلاح وحدد كمية مورد واحدة على الأقل أكبر من صفر.');
+        return;
+      }
+      if (weaponRecipes.some(recipe => recipe.name.toLowerCase() === name.toLowerCase())) {
+        await safeReply(interaction, 'توجد وصفة مسجلة بهذا الاسم بالفعل.');
+        return;
+      }
+      const recipe = { id: crypto.randomUUID(), name: name.slice(0, 90), materials, addedBy: interaction.user.id, addedAt: Date.now() };
+      weaponRecipes.push(recipe);
+      await saveWeaponRecipes();
+      await safeReply(interaction,
+        `تمت إضافة وصفة **${recipe.name}** بنجاح إلى التصنيع.\nالمواد المطلوبة لكل قطعة:\nالألمنيوم: **${materials.aluminum}**\nالبلاستيك: **${materials.plastic}**\nالخشب: **${materials.wood}**\nالمطاط: **${materials.rubber}**`
+      );
+      return;
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === 'اظافة-عقار') {
       const member = await getMember(interaction);
       if (!hasRole(member, ADMIN_POINTS_ROLE_ID)) {
@@ -3015,9 +3088,62 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
       if (selected === 'weapon_craft') {
-        await safeReply(interaction, 'نظام تصنيع الأسلحة لم يتم تفعيله بعد.');
+        if (!weaponRecipes.length) {
+          await safeReply(interaction, 'لا توجد أسلحة مضافة للتصنيع حالياً.');
+          return;
+        }
+        await interaction.reply({
+          content: '__**اختر السلاح الذي تريد تصنيعه. سيتم خصم مواده من حقيبتك عند نجاح التصنيع.**__',
+          components: [weaponRecipePicker()],
+          ephemeral: true
+        });
         return;
       }
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'weapon_craft_pick') {
+      const recipe = weaponRecipes.find(item => item.id === interaction.values[0]);
+      if (!recipe) {
+        await safeReply(interaction, 'وصفة التصنيع غير موجودة أو تم حذفها.');
+        return;
+      }
+      const resourceIds = {
+        aluminum: 'south_resource_aluminum',
+        plastic: 'south_resource_plastic',
+        wood: 'south_resource_wood',
+        rubber: 'south_resource_rubber'
+      };
+      const userItems = bagData.users[interaction.user.id] || {};
+      const shortages = [];
+      for (const [key, required] of Object.entries(recipe.materials)) {
+        const available = Number(userItems[resourceIds[key]]?.quantity) || 0;
+        if (available < required) {
+          const labels = { aluminum: 'الألمنيوم', plastic: 'البلاستيك', wood: 'الخشب', rubber: 'المطاط' };
+          shortages.push(`${labels[key]}: تحتاج ${required} والمتوفر ${available}`);
+        }
+      }
+      if (shortages.length) {
+        await safeReply(interaction, `ما تقدر تصنع **${recipe.name}**، مواردك غير كافية:\n${shortages.join('\n')}`);
+        return;
+      }
+      for (const [key, required] of Object.entries(recipe.materials)) {
+        if (required > 0) {
+          const item = userItems[resourceIds[key]];
+          item.quantity = Number(item.quantity) - required;
+          if (item.quantity <= 0) delete userItems[resourceIds[key]];
+        }
+      }
+      addBagItem(interaction.user.id, {
+        id: `south_crafted_weapon_${recipe.id}`,
+        name: recipe.name,
+        price: 'مصنوع من الموارد'
+      }, 1);
+      await saveBagData();
+      await interaction.reply({
+        embeds: [makePanelEmbed(`__**تم تصنيع ${recipe.name} بنجاح!**__\n\n__**تم خصم المواد المطلوبة وإضافة السلاح إلى حقيبتك.**__`)],
+        ephemeral: true
+      });
+      return;
     }
 
     if (interaction.isStringSelectMenu() && interaction.customId === 'south_resource_pick') {
