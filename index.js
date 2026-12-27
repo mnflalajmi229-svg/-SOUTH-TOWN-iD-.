@@ -701,6 +701,12 @@ function bagMenu() {
           description: 'لاستخدام عنصر من حقيبتك.',
           value: 'use_item',
           emoji: '🧰'
+        },
+        {
+          label: 'تجميع الموارد',
+          description: 'اجمع الألمنيوم أو البلاستيك أو الخشب أو المطاط.',
+          value: 'collect_resources',
+          emoji: '⛏️'
         }
       )
   );
@@ -2960,6 +2966,23 @@ client.on(Events.InteractionCreate, async interaction => {
           files: [new AttachmentBuilder(image, { name: 'south-town-bag.png' })], ephemeral: true });
         return;
       }
+      if (selected === 'collect_resources') {
+        const resourceMenu = new StringSelectMenuBuilder()
+          .setCustomId('south_resource_pick')
+          .setPlaceholder('اختر المورد الذي تريد تجميعه')
+          .addOptions(
+            { label: 'الألمنيوم', value: 'aluminum', emoji: '🔩' },
+            { label: 'البلاستيك', value: 'plastic', emoji: '🧴' },
+            { label: 'الخشب', value: 'wood', emoji: '🪵' },
+            { label: 'المطاط', value: 'rubber', emoji: '⚫' }
+          );
+        await interaction.reply({
+          content: '__**عزيزي العضو، أهلاً بك في نظام تجميع الموارد. يمكنك اختيار المورد الذي ترغب بتجميعه من القائمة بالأسفل.**__',
+          components: [new ActionRowBuilder().addComponents(resourceMenu)],
+          ephemeral: true
+        });
+        return;
+      }
       if (!items.length) { await safeReply(interaction, 'حقيبتك فارغة، لا توجد أغراض لتنفيذ هذا الإجراء.'); return; }
       if (selected === 'use_item') {
         await interaction.reply({ content: '__**اختر العنصر الذي تريد استخدامه. سيتم خصم قطعة واحدة من الكمية.**__',
@@ -2971,6 +2994,40 @@ client.on(Events.InteractionCreate, async interaction => {
           components: [new ActionRowBuilder().addComponents(new UserSelectMenuBuilder().setCustomId('bag_give_target').setPlaceholder('اختر العضو').setMinValues(1).setMaxValues(1))], ephemeral: true });
         return;
       }
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === 'south_resource_pick') {
+      const resources = {
+        aluminum: 'الألمنيوم',
+        plastic: 'البلاستيك',
+        wood: 'الخشب',
+        rubber: 'المطاط'
+      };
+      const resourceId = interaction.values[0];
+      const resourceName = resources[resourceId];
+      if (!resourceName) {
+        await safeReply(interaction, 'المورد المحدد غير صحيح.');
+        return;
+      }
+
+      await interaction.deferReply({ ephemeral: true });
+      const waitMs = 10000 + Math.floor(Math.random() * 5001);
+      await new Promise(resolve => setTimeout(resolve, waitMs));
+
+      const quantity = 1 + Math.floor(Math.random() * 7);
+      addBagItem(interaction.user.id, {
+        id: `south_resource_${resourceId}`,
+        name: resourceName,
+        price: 'مورد مجمّع'
+      }, quantity);
+      await saveBagData();
+
+      await interaction.editReply({
+        embeds: [makePanelEmbed(
+          `__**اكتمل تجميع الموارد بنجاح!**__\\n\\n__**المورد:** ${resourceName}\\nالكمية المضافة إلى حقيبتك: **${quantity}**__
+        )]
+      });
+      return;
     }
 
     if (interaction.isUserSelectMenu() && interaction.customId === 'bag_give_target') {
