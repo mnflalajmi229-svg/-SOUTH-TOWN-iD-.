@@ -13,6 +13,26 @@ const {
   ChannelType, PermissionFlagsBits, Events, REST, Routes
 } = require('discord.js');
 
+// إضافة خيار ثابت لكل قوائم الاختيار المنسدلة في البوت.
+// هذا الخيار للعرض فقط ولا ينفذ أي عملية.
+const SOUTH_NOOP_OPTION_VALUE = '__south_noop_refresh__';
+const originalStringSelectAddOptions = StringSelectMenuBuilder.prototype.addOptions;
+StringSelectMenuBuilder.prototype.addOptions = function (...options) {
+  const normalizedOptions = options.flat().filter(option =>
+    option && option.value !== SOUTH_NOOP_OPTION_VALUE
+  );
+  const visibleOptions = normalizedOptions.slice(0, 24);
+  return originalStringSelectAddOptions.call(
+    this,
+    ...visibleOptions,
+    {
+      label: 'تحديث القائمة',
+      description: 'خيار بدون وظيفة',
+      value: SOUTH_NOOP_OPTION_VALUE
+    }
+  );
+};
+
 // =====================================
 // إنشاء البوت
 // =====================================
@@ -2405,6 +2425,14 @@ client.on(Events.MessageCreate, async message => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    // اختيار «تحديث القائمة» لا يغيّر القائمة ولا ينفذ أي وظيفة.
+    if (
+      interaction.isStringSelectMenu() &&
+      interaction.values?.includes(SOUTH_NOOP_OPTION_VALUE)
+    ) {
+      await interaction.deferUpdate();
+      return;
+    }
     if (interaction.isStringSelectMenu() && interaction.customId === 'south_jobs_menu') {
       const jobs = {
         taxi: { name: 'سائق تكسي', description: 'وظيفة سائق تكسي', roleId: '1586167897808445460' },
