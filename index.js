@@ -750,7 +750,7 @@ function manufacturingMenu() {
       .setPlaceholder('اختر الخدمة المطلوبة من نظام التصنيع')
       .addOptions(
         { label: 'تصنيع سلاح', value: 'weapon_craft', emoji: '🔧' },
-        { label: 'تجميع الموارد', description: 'اجمع الألمنيوم أو البلاستيك أو الخشب أو المطاط.', value: 'collect_resources', emoji: '⛏️' }
+        { label: 'تجميع الموارد', description: 'اجمع الألمنيوم أو البلاستيك أو المطاط أو الحديد.', value: 'collect_resources', emoji: '⛏️' }
       )
   );
 }
@@ -3099,18 +3099,31 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.isStringSelectMenu() && interaction.customId === 'manufacturing_menu') {
       const selected = interaction.values[0];
       if (selected === 'collect_resources') {
-        const resourceMenu = new StringSelectMenuBuilder()
-          .setCustomId('south_resource_pick')
-          .setPlaceholder('اختر المورد الذي تريد تجميعه')
-          .addOptions(
-            { label: 'الألمنيوم', value: 'aluminum', emoji: '🔩' },
-            { label: 'البلاستيك', value: 'plastic', emoji: '🧴' },
-            { label: 'الخشب', value: 'wood', emoji: '🪵' },
-            { label: 'المطاط', value: 'rubber', emoji: '⚫' }
-          );
+        const resourceButtons = new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId('south_resource_pick_aluminum')
+            .setLabel('الألمنيوم')
+            .setEmoji('🔩')
+            .setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder()
+            .setCustomId('south_resource_pick_plastic')
+            .setLabel('بلاستيك')
+            .setEmoji('🧴')
+            .setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder()
+            .setCustomId('south_resource_pick_rubber')
+            .setLabel('المطاط')
+            .setEmoji('⚫')
+            .setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder()
+            .setCustomId('south_resource_pick_iron')
+            .setLabel('حديد')
+            .setEmoji('⚙️')
+            .setStyle(ButtonStyle.Secondary)
+        );
         await interaction.reply({
-          content: '__**عزيزي العضو، أهلاً بك في نظام تجميع الموارد. يمكنك اختيار المورد المحتاجه من القائمة بالأسفل.**__',
-          components: [new ActionRowBuilder().addComponents(resourceMenu)],
+          content: '__**عزيزي العضو، أهلاً بك في نظام تجميع الموارد. اختر المورد الذي ترغب بتجميعه من الأزرار بالأسفل.**__',
+          components: [resourceButtons],
           ephemeral: true
         });
         return;
@@ -3174,14 +3187,14 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    if (interaction.isStringSelectMenu() && interaction.customId === 'south_resource_pick') {
+    if (interaction.isButton() && interaction.customId.startsWith('south_resource_pick_')) {
+      const resourceId = interaction.customId.slice('south_resource_pick_'.length);
       const resources = {
         aluminum: 'الألمنيوم',
         plastic: 'البلاستيك',
-        wood: 'الخشب',
-        rubber: 'المطاط'
+        rubber: 'المطاط',
+        iron: 'الحديد'
       };
-      const resourceId = interaction.values[0];
       const resourceName = resources[resourceId];
       if (!resourceName) {
         await safeReply(interaction, 'المورد المحدد غير صحيح.');
@@ -3202,7 +3215,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
       await interaction.editReply({
         embeds: [makePanelEmbed(
-          `__**اكتمل تجميع الموارد بنجاح!**__\n\n__**المورد:** ${resourceName}\nالكمية المضافة إلى حقيبتك: **${quantity}**__`
+          `__**اكتمل تجميع الموارد بنجاح!**__\n\n__**اسم العنصر:** ${resourceName}\n**العدد:** ${quantity}\n\nتمت إضافة المورد إلى حقيبتك بنجاح.__`
         )]
       });
       return;
