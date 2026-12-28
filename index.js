@@ -3203,7 +3203,28 @@ client.on(Events.InteractionCreate, async interaction => {
 
       await interaction.deferReply({ ephemeral: true });
       const waitMs = 10000 + Math.floor(Math.random() * 5001);
-      await new Promise(resolve => setTimeout(resolve, waitMs));
+      const totalSeconds = Math.ceil(waitMs / 1000);
+      const finishAt = Date.now() + waitMs;
+
+      await interaction.editReply({
+        embeds: [makePanelEmbed(
+          `__**جاري تجميع المورد...**__\\n\\n__**العنصر:** ${resourceName}\\n**الوقت المتبقي:** ${totalSeconds} ثانية__`
+        )]
+      });
+
+      let lastShownSecond = totalSeconds;
+      while (Date.now() < finishAt) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+        const remainingSeconds = Math.max(0, Math.ceil((finishAt - Date.now()) / 1000));
+        if (remainingSeconds !== lastShownSecond && remainingSeconds > 0) {
+          lastShownSecond = remainingSeconds;
+          await interaction.editReply({
+            embeds: [makePanelEmbed(
+              `__**جاري تجميع المورد...**__\\n\\n__**العنصر:** ${resourceName}\\n**الوقت المتبقي:** ${remainingSeconds} ثانية__`
+            )]
+          });
+        }
+      }
 
       const quantity = 1 + Math.floor(Math.random() * 7);
       addBagItem(interaction.user.id, {
