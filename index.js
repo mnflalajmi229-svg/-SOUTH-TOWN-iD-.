@@ -762,6 +762,13 @@ function manufacturingMenu() {
   );
 }
 
+function weaponEmojiOption(emoji) {
+  const value = String(emoji || '🔫').trim();
+  const custom = value.match(/^<(a?):([a-zA-Z0-9_]+):(\d+)>$/);
+  if (custom) return { name: custom[2], id: custom[3], animated: custom[1] === 'a' };
+  return { name: value || '🔫' };
+}
+
 function weaponRecipePicker() {
   return new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder()
@@ -770,7 +777,8 @@ function weaponRecipePicker() {
       .addOptions(weaponRecipes.slice(0, 25).map(recipe => ({
         label: String(recipe.name).slice(0, 100),
         description: `ألمنيوم ${recipe.materials.aluminum} | بلاستيك ${recipe.materials.plastic} | خشب ${recipe.materials.wood} | مطاط ${recipe.materials.rubber}`.slice(0, 100),
-        value: recipe.id
+        value: recipe.id,
+        emoji: weaponEmojiOption(recipe.emoji)
       })))
   );
 }
@@ -1483,6 +1491,7 @@ client.once(Events.ClientReady, async () => {
           type: 1,
           options: [
             { type: 3, name: 'weapon_name', description: 'اسم السلاح', required: true },
+            { type: 3, name: 'weapon_emoji', description: 'إيموجي السلاح (مثال 🔫 أو <:name:id>)', required: false },
             { type: 4, name: 'aluminum', description: 'كمية الألمنيوم المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
             { type: 4, name: 'plastic', description: 'كمية البلاستيك المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
             { type: 4, name: 'wood', description: 'كمية الخشب المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
@@ -2494,6 +2503,7 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
       const name = interaction.options.getString('weapon_name', true).trim();
+      const emoji = interaction.options.getString('weapon_emoji')?.trim() || '🔫';
       const materials = {
         aluminum: interaction.options.getInteger('aluminum', true),
         plastic: interaction.options.getInteger('plastic', true),
@@ -2508,11 +2518,11 @@ client.on(Events.InteractionCreate, async interaction => {
         await safeReply(interaction, 'توجد وصفة مسجلة بهذا الاسم بالفعل.');
         return;
       }
-      const recipe = { id: crypto.randomUUID(), name: name.slice(0, 90), materials, addedBy: interaction.user.id, addedAt: Date.now() };
+      const recipe = { id: crypto.randomUUID(), name: name.slice(0, 90), emoji, materials, addedBy: interaction.user.id, addedAt: Date.now() };
       weaponRecipes.push(recipe);
       await saveWeaponRecipes();
       await safeReply(interaction,
-        `تمت إضافة وصفة **${recipe.name}** بنجاح إلى التصنيع.\nالمواد المطلوبة لكل قطعة:\nالألمنيوم: **${materials.aluminum}**\nالبلاستيك: **${materials.plastic}**\nالخشب: **${materials.wood}**\nالمطاط: **${materials.rubber}**`
+        `تمت إضافة وصفة ${recipe.emoji} **${recipe.name}** بنجاح إلى التصنيع.\nالإيموجي: ${recipe.emoji}\nالمواد المطلوبة لكل قطعة:\nالألمنيوم: **${materials.aluminum}**\nالبلاستيك: **${materials.plastic}**\nالخشب: **${materials.wood}**\nالمطاط: **${materials.rubber}**`
       );
       return;
     }
