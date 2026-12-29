@@ -343,7 +343,7 @@ async function renderBagImage(userId) {
       }
       if (!imageBuffer) continue;
       const thumb = await sharp(imageBuffer).resize(96, 78, { fit: 'contain' }).png().toBuffer();
-      composites.push({ input: thumb, left: 38 + (i % 5) * 137.5, top: 222 + Math.floor(i / 5) * 140 });
+      composites.push({ input: thumb, left: Math.round(38 + (i % 5) * 137.5), top: Math.round(222 + Math.floor(i / 5) * 140) });
     } catch (error) { console.warn('تعذر تحميل صورة عنصر الحقيبة:', error.message); }
   }
   const labels = Buffer.from(`<svg width="864" height="1152" xmlns="http://www.w3.org/2000/svg">${items.map((item,i)=>{const x=86+(i%5)*137.5,y=317+Math.floor(i/5)*140,name=String(item.name||'عنصر').replace(/[&<>"]/g,' ').slice(0,15);return `<text x="${x}" y="${y}" fill="#fff" font-size="13" font-weight="bold" text-anchor="middle" font-family="Arial">${name}</text><text x="${x+49}" y="${y-13}" fill="#fff" font-size="15" font-weight="bold" text-anchor="end" font-family="Arial">×${Number(item.quantity)||0}</text>`;}).join('')}</svg>`);
