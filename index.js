@@ -288,6 +288,7 @@ function addBagItem(userId, product, quantity = 1) {
       productId,
       name: String(product.name || 'عنصر بدون اسم'),
       imageUrl: String(product.imageUrl || ''),
+      imagePath: String(product.imagePath || ''),
       quantity,
       unitPrice: String(product.price || '')
     };
@@ -331,11 +332,16 @@ async function renderBagImage(userId) {
   </svg>`);
   const composites = [{ input: svg, left: 0, top: 0 }];
   for (let i = 0; i < items.length; i++) {
-    if (!items[i].imageUrl) continue;
     try {
-      const response = await fetch(items[i].imageUrl);
-      if (!response.ok) continue;
-      const thumb = await sharp(Buffer.from(await response.arrayBuffer())).resize(96, 78, { fit: 'contain' }).png().toBuffer();
+      let imageBuffer = null;
+      if (items[i].imagePath) {
+        imageBuffer = await fs.readFile(path.join(__dirname, path.basename(items[i].imagePath)));
+      } else if (items[i].imageUrl) {
+        const response = await fetch(items[i].imageUrl);
+        if (response.ok) imageBuffer = Buffer.from(await response.arrayBuffer());
+      }
+      if (!imageBuffer) continue;
+      const thumb = await sharp(imageBuffer).resize(96, 78, { fit: 'contain' }).png().toBuffer();
       composites.push({ input: thumb, left: 38 + (i % 5) * 137.5, top: 222 + Math.floor(i / 5) * 140 });
     } catch (error) { console.warn('تعذر تحميل صورة عنصر الحقيبة:', error.message); }
   }
@@ -750,7 +756,7 @@ function manufacturingMenu() {
       .setPlaceholder('اختر الخدمة المطلوبة من نظام التصنيع')
       .addOptions(
         { label: 'تصنيع سلاح', value: 'weapon_craft', emoji: '🔧' },
-        { label: 'تجميع الموارد', description: 'اجمع الألمنيوم أو البلاستيك أو المطاط أو الحديد.', value: 'collect_resources', emoji: '⛏️' }
+        { label: 'تجميع الموارد', description: 'اجمع الألمنيوم أو البلاستيك أو الخشب أو الحديد.', value: 'collect_resources', emoji: '⛏️' }
       )
   );
 }
@@ -3111,9 +3117,9 @@ client.on(Events.InteractionCreate, async interaction => {
             .setEmoji('🧴')
             .setStyle(ButtonStyle.Secondary),
           new ButtonBuilder()
-            .setCustomId('south_resource_pick_rubber')
-            .setLabel('المطاط')
-            .setEmoji('⚫')
+            .setCustomId('south_resource_pick_wood')
+            .setLabel('الخشب')
+            .setEmoji('🪵')
             .setStyle(ButtonStyle.Secondary),
           new ButtonBuilder()
             .setCustomId('south_resource_pick_iron')
@@ -3190,13 +3196,14 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.isButton() && interaction.customId.startsWith('south_resource_pick_')) {
       const resourceId = interaction.customId.slice('south_resource_pick_'.length);
       const resources = {
-        aluminum: 'الألمنيوم',
-        plastic: 'البلاستيك',
-        rubber: 'المطاط',
-        iron: 'الحديد'
+        aluminum: { name: 'الألمنيوم', image: 'aluminum.png.PNG' },
+        plastic: { name: 'البلاستيك', image: 'plastic.png.PNG' },
+        wood: { name: 'الخشب', image: 'wood.png.PNG' },
+        iron: { name: 'الحديد', image: 'iron.png.PNG' }
       };
-      const resourceName = resources[resourceId];
-      if (!resourceName) {
+      const resource = resources[resourceId];
+      const resourceName = resource?.name;
+      if (!resource) {
         await safeReply(interaction, 'المورد المحدد غير صحيح.');
         return;
       }
@@ -3230,6 +3237,7 @@ client.on(Events.InteractionCreate, async interaction => {
       addBagItem(interaction.user.id, {
         id: `south_resource_${resourceId}`,
         name: resourceName,
+        imagePath: resource.image,
         price: 'مورد مجمّع'
       }, quantity);
       await saveBagData();
