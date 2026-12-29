@@ -1491,11 +1491,11 @@ client.once(Events.ClientReady, async () => {
           type: 1,
           options: [
             { type: 3, name: 'weapon_name', description: 'اسم السلاح', required: true },
-            { type: 3, name: 'weapon_emoji', description: 'إيموجي السلاح (مثال 🔫 أو <:name:id>)', required: false },
             { type: 4, name: 'aluminum', description: 'كمية الألمنيوم المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
             { type: 4, name: 'plastic', description: 'كمية البلاستيك المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
             { type: 4, name: 'wood', description: 'كمية الخشب المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
-            { type: 4, name: 'rubber', description: 'كمية المطاط المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 }
+            { type: 4, name: 'rubber', description: 'كمية المطاط المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
+            { type: 3, name: 'weapon_emoji', description: 'إيموجي السلاح (مثال 🔫 أو <:name:id>)', required: false }
           ]
         },
         {
