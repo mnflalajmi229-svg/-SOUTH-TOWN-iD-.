@@ -283,6 +283,7 @@ function addBagItem(userId, product, quantity = 1) {
   const existing = bagData.users[userId][productId];
   if (existing) {
     existing.quantity = (Number(existing.quantity) || 0) + quantity;
+    if (product.imagePath) existing.imagePath = String(product.imagePath);
   } else {
     bagData.users[userId][productId] = {
       productId,
