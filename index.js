@@ -3226,7 +3226,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
       await interaction.editReply({
         embeds: [makePanelEmbed(
-          `__**جاري تجميع المورد...**__\\n\\n__**العنصر:** ${resourceName}\\n**الوقت المتبقي:** ${totalSeconds} ثانية__`
+          `__**جاري تجميع المورد...**__\n\n__**العنصر:** ${resourceName}**__\n__**الوقت المتبقي:** ${totalSeconds} ثانية**__`
         )]
       });
 
@@ -3238,7 +3238,7 @@ client.on(Events.InteractionCreate, async interaction => {
           lastShownSecond = remainingSeconds;
           await interaction.editReply({
             embeds: [makePanelEmbed(
-              `__**جاري تجميع المورد...**__\\n\\n__**العنصر:** ${resourceName}\\n**الوقت المتبقي:** ${remainingSeconds} ثانية__`
+              `__**جاري تجميع المورد...**__\n\n__**العنصر:** ${resourceName}**__\n__**الوقت المتبقي:** ${remainingSeconds} ثانية**__`
             )]
           });
         }
