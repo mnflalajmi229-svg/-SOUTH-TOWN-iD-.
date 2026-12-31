@@ -3089,7 +3089,16 @@ client.on(Events.InteractionCreate, async interaction => {
       const selected = interaction.values[0], items = getBagItems(interaction.user.id);
       if (selected === 'show_items') {
         const image = await renderBagImage(interaction.user.id);
-        await interaction.reply({ content: items.length ? '__**هذه محتويات حقيبتك الحالية.**__' : '__**حقيبتك فارغة حالياً.**__',
+        const itemText = items.slice(0, 25).map(item => {
+          const emoji = String(item.emoji || '📦');
+          const name = String(item.name || 'عنصر بدون اسم').slice(0, 45);
+          const quantity = Number(item.quantity) || 0;
+          return `• ${emoji} **${name}** — ×${quantity}`;
+        }).join('\\n');
+        const bagContent = items.length
+          ? `__**هذه محتويات حقيبتك الحالية.**__\\n\\n${itemText}${items.length > 25 ? `\\nوباقي ${items.length - 25} عنصر في الصورة.` : ''}`
+          : '__**حقيبتك فارغة حالياً.**__';
+        await interaction.reply({ content: bagContent,
           files: [new AttachmentBuilder(image, { name: 'south-town-bag.png' })], ephemeral: true });
         return;
       }
