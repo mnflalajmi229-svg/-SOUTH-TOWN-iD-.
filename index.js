@@ -307,7 +307,8 @@ function bagItemPicker(customId, placeholder, items) {
     .addOptions(items.slice(0, 25).map(item => ({
       label: String(item.name || 'عنصر').slice(0, 100),
       description: `الكمية المتوفرة: ${Number(item.quantity) || 0}`.slice(0, 100),
-      value: String(item.productId)
+      value: String(item.productId),
+      emoji: item.emoji ? weaponEmojiOption(item.emoji) : undefined
     }))));
 }
 
@@ -3108,8 +3109,12 @@ client.on(Events.InteractionCreate, async interaction => {
         const itemText = items.slice(0, 25).map(item => {
           const name = String(item.name || 'عنصر بدون اسم').slice(0, 45);
           const quantity = Number(item.quantity) || 0;
-          return `• 📦 **${name}** — ×${quantity}`;
-        }).join('\n');
+          const weaponRecipe = String(item.productId || '').startsWith('south_crafted_weapon_')
+            ? weaponRecipes.find(recipe => `south_crafted_weapon_${recipe.id}` === String(item.productId))
+            : null;
+          const emoji = String(item.emoji || weaponRecipe?.emoji || (weaponRecipe ? '🔫' : '📦'));
+          return `• ${emoji} **${name}** — ×${quantity}`;
+        }).join('\\n');
         const bagContent = items.length
           ? `__**هذه محتويات حقيبتك الحالية.**__\n\n${itemText}${items.length > 25 ? `\nوباقي ${items.length - 25} عنصر في الصورة.` : ''}`
           : '__**حقيبتك فارغة حالياً.**__';
