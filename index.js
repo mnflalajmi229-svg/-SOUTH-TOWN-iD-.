@@ -379,7 +379,14 @@ async function saveRealEstateData() {
 async function loadWeaponRecipes() {
   try {
     const data = JSON.parse(await fs.readFile(WEAPON_RECIPES_FILE, 'utf8'));
-    weaponRecipes = Array.isArray(data.recipes) ? data.recipes : [];
+    weaponRecipes = Array.isArray(data.recipes) ? data.recipes.map(recipe => {
+      if (recipe?.materials && recipe.materials.iron === undefined && recipe.materials.rubber !== undefined) {
+        recipe.materials.iron = Number(recipe.materials.rubber) || 0;
+        delete recipe.materials.rubber;
+      }
+      return recipe;
+    }) : [];
+    await saveWeaponRecipes();
   } catch {
     weaponRecipes = [];
     await saveWeaponRecipes();
@@ -778,7 +785,7 @@ function weaponRecipePicker() {
       .setPlaceholder('اختر السلاح الذي تريد تصنيعه')
       .addOptions(weaponRecipes.slice(0, 25).map(recipe => ({
         label: String(recipe.name).slice(0, 100),
-        description: `ألمنيوم ${recipe.materials.aluminum} | بلاستيك ${recipe.materials.plastic} | خشب ${recipe.materials.wood} | مطاط ${recipe.materials.rubber}`.slice(0, 100),
+        description: `ألمنيوم ${recipe.materials.aluminum} | بلاستيك ${recipe.materials.plastic} | خشب ${recipe.materials.wood} | حديد ${recipe.materials.iron}`.slice(0, 100),
         value: recipe.id,
         emoji: weaponEmojiOption(recipe.emoji)
       })))
@@ -1496,7 +1503,7 @@ client.once(Events.ClientReady, async () => {
             { type: 4, name: 'aluminum', description: 'كمية الألمنيوم المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
             { type: 4, name: 'plastic', description: 'كمية البلاستيك المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
             { type: 4, name: 'wood', description: 'كمية الخشب المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
-            { type: 4, name: 'rubber', description: 'كمية المطاط المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
+            { type: 4, name: 'iron', description: 'كمية الحديد المطلوبة (0 إذا لا يحتاج)', required: true, min_value: 0, max_value: 100000 },
             { type: 3, name: 'weapon_emoji', description: 'إيموجي السلاح (مثال 🔫 أو <:name:id>)', required: false }
           ]
         },
@@ -1552,7 +1559,8 @@ client.on(Events.MessageCreate, async message => {
     const resetCommands = {
       '-تصفير-العقارات': 'properties',
       '-تصفير-ايكيا': 'ikea',
-      '-تصفير-السيارات': 'cars'
+      '-تصفير-السيارات': 'cars',
+      '-تصفير-الاسلحه': 'weapons'
     };
     const resetType = resetCommands[message.content.trim()];
     if (resetType) {
@@ -1590,6 +1598,14 @@ client.on(Events.MessageCreate, async message => {
         carsProducts = [];
         await saveCarsData();
         await message.reply(`تم تصفير معرض السيارات وحذف جميع المركبات. عدد المركبات المحذوفة: **${removed}**.`);
+        return;
+      }
+
+      if (resetType === 'weapons') {
+        const removed = weaponRecipes.length;
+        weaponRecipes = [];
+        await saveWeaponRecipes();
+        await message.reply(`تم تصفير قائمة الأسلحة وحذف جميع وصفات التصنيع. عدد الوصفات المحذوفة: **${removed}**.`);
         return;
       }
     }
@@ -2501,7 +2517,7 @@ client.on(Events.InteractionCreate, async interaction => {
         aluminum: interaction.options.getInteger('aluminum', true),
         plastic: interaction.options.getInteger('plastic', true),
         wood: interaction.options.getInteger('wood', true),
-        rubber: interaction.options.getInteger('rubber', true)
+        iron: interaction.options.getInteger('iron', true)
       };
       if (!name || !Object.values(materials).some(amount => amount > 0)) {
         await safeReply(interaction, 'اكتب اسم السلاح وحدد كمية مورد واحدة على الأقل أكبر من صفر.');
@@ -2515,7 +2531,7 @@ client.on(Events.InteractionCreate, async interaction => {
       weaponRecipes.push(recipe);
       await saveWeaponRecipes();
       await safeReply(interaction,
-        `تمت إضافة وصفة ${recipe.emoji} **${recipe.name}** بنجاح إلى التصنيع.\nالإيموجي: ${recipe.emoji}\nالمواد المطلوبة لكل قطعة:\nالألمنيوم: **${materials.aluminum}**\nالبلاستيك: **${materials.plastic}**\nالخشب: **${materials.wood}**\nالمطاط: **${materials.rubber}**`
+        `تمت إضافة وصفة ${recipe.emoji} **${recipe.name}** بنجاح إلى التصنيع.\nالإيموجي: ${recipe.emoji}\nالمواد المطلوبة لكل قطعة:\nالألمنيوم: **${materials.aluminum}**\nالبلاستيك: **${materials.plastic}**\nالخشب: **${materials.wood}**\nالحديد: **${materials.iron}**`
       );
       return;
     }
@@ -3170,14 +3186,14 @@ client.on(Events.InteractionCreate, async interaction => {
         aluminum: 'south_resource_aluminum',
         plastic: 'south_resource_plastic',
         wood: 'south_resource_wood',
-        rubber: 'south_resource_rubber'
+        iron: 'south_resource_iron'
       };
       const userItems = bagData.users[interaction.user.id] || {};
       const shortages = [];
       for (const [key, required] of Object.entries(recipe.materials)) {
         const available = Number(userItems[resourceIds[key]]?.quantity) || 0;
         if (available < required) {
-          const labels = { aluminum: 'الألمنيوم', plastic: 'البلاستيك', wood: 'الخشب', rubber: 'المطاط' };
+          const labels = { aluminum: 'الألمنيوم', plastic: 'البلاستيك', wood: 'الخشب', iron: 'الحديد' };
           shortages.push(`${labels[key]}: تحتاج ${required} والمتوفر ${available}`);
         }
       }
