@@ -3211,6 +3211,7 @@ client.on(Events.InteractionCreate, async interaction => {
       addBagItem(interaction.user.id, {
         id: `south_crafted_weapon_${recipe.id}`,
         name: recipe.name,
+        emoji: recipe.emoji || '🔫',
         price: 'مصنوع من الموارد'
       }, 1);
       await saveBagData();
