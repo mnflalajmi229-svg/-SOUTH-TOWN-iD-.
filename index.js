@@ -284,10 +284,12 @@ function addBagItem(userId, product, quantity = 1) {
   if (existing) {
     existing.quantity = (Number(existing.quantity) || 0) + quantity;
     if (product.imagePath) existing.imagePath = String(product.imagePath);
+    if (product.emoji) existing.emoji = String(product.emoji).slice(0, 16);
   } else {
     bagData.users[userId][productId] = {
       productId,
       name: String(product.name || 'عنصر بدون اسم'),
+      emoji: String(product.emoji || '').slice(0, 16),
       imageUrl: String(product.imageUrl || ''),
       imagePath: String(product.imagePath || ''),
       quantity,
@@ -346,7 +348,7 @@ async function renderBagImage(userId) {
       composites.push({ input: thumb, left: Math.round(38 + (i % 5) * 137.5), top: Math.round(222 + Math.floor(i / 5) * 140) });
     } catch (error) { console.warn('تعذر تحميل صورة عنصر الحقيبة:', error.message); }
   }
-  const labels = Buffer.from(`<svg width="864" height="1152" xmlns="http://www.w3.org/2000/svg">${items.map((item,i)=>{const x=86+(i%5)*137.5,y=315+Math.floor(i/5)*140;const rawName=String(item.name||'Item');const englishNames={'الألمنيوم':'Aluminum','الالمنيوم':'Aluminum','البلاستيك':'Plastic','الخشب':'Wood','الحديد':'Iron','المطاط':'Rubber'};const name=String(englishNames[rawName]||rawName).replace(/[&<>"]/g,' ').slice(0,18);const quantity=Number(item.quantity)||0;return `<text x="${x}" y="${y}" fill="#fff" font-size="12" font-weight="bold" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Arial">${name}</text><text x="${x}" y="${y+19}" fill="#fff" font-size="16" font-weight="bold" text-anchor="middle" font-family="Arial">×${quantity}</text>`;}).join('')}</svg>`);
+  const labels = Buffer.from(`<svg width="864" height="1152" xmlns="http://www.w3.org/2000/svg">${items.map((item,i)=>{const x=86+(i%5)*137.5,y=315+Math.floor(i/5)*140;const emoji=String(item.emoji||'').replace(/[&<>"]/g,'');const rawName=String(item.name||'Item');const englishNames={'الألمنيوم':'Aluminum','الالمنيوم':'Aluminum','البلاستيك':'Plastic','الخشب':'Wood','الحديد':'Iron','المطاط':'Rubber'};const name=String(englishNames[rawName]||rawName).replace(/[&<>"]/g,' ').slice(0,18);const quantity=Number(item.quantity)||0;return `<text x="${x}" y="${y-47}" fill="#fff" font-size="48" text-anchor="middle" font-family="Arial">${emoji}</text><text x="${x}" y="${y}" fill="#fff" font-size="12" font-weight="bold" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Arial">${name}</text><text x="${x}" y="${y+19}" fill="#fff" font-size="16" font-weight="bold" text-anchor="middle" font-family="Arial">×${quantity}</text>`;}).join('')}</svg>`);
   composites.push({ input: labels, left: 0, top: 0 });
   return sharp({ create: { width, height, channels: 4, background: '#09090d' } }).composite(composites).png().toBuffer();
 }
@@ -2226,21 +2228,12 @@ client.on(Events.MessageCreate, async message => {
       const target = message.mentions.users.first();
       const name = parts[1] || '';
       const quantity = Number(parts[2]);
-      const imageUrl = parts[3] || '';
+      const emoji = (parts[3] || '').slice(0, 16);
       if (!target || target.bot || !name || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10000) {
-        await message.reply('الاستخدام: -إضافة-غرض @العضو | اسم الغرض | الكمية | رابط الصورة (اختياري)');
+        await message.reply('الاستخدام: -إضافة-غرض @العضو | اسم الغرض | الكمية | ايموجي العنصر (اختياري)');
         return;
       }
-      if (imageUrl) {
-        try {
-          const parsed = new URL(imageUrl);
-          if (parsed.protocol !== 'https:') throw new Error('invalid protocol');
-        } catch {
-          await message.reply('رابط الصورة غير صحيح. استخدم رابط HTTPS أو اتركه فارغاً.');
-          return;
-        }
-      }
-      const item = { id: crypto.randomUUID(), name: name.slice(0, 80), imageUrl, price: 'إضافة إدارية' };
+      const item = { id: crypto.randomUUID(), name: name.slice(0, 80), emoji, price: 'إضافة إدارية' };
       addBagItem(target.id, item, quantity);
       await saveBagData();
       await message.reply(`تمت إضافة **${quantity} × ${item.name}** إلى حقيبة <@${target.id}> بنجاح.`);
